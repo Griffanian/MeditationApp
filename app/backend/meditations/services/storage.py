@@ -64,6 +64,9 @@ def file_url(path: str) -> str:
 
     Uses Supabase's public object URL format instead of S3-style signed URLs.
     """
+    media_url = os.getenv("MEDIA_PUBLIC_URL", "").rstrip("/")
+    if os.getenv("MEDIA_ROOT") and media_url:
+        return f"{media_url}/{path}"
     supabase_url = os.getenv("SUPABASE_URL")
     bucket = os.getenv("SUPABASE_STORAGE_BUCKET", "meditation-audio")
     return f"{supabase_url}/storage/v1/object/public/{bucket}/{path}"

@@ -67,28 +67,57 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# --- Database: Supabase PostgreSQL ---
+# --- Database ---
+# DATABASE_URL (postgresql://user:pass@host:port/name) when set, e.g. on the Hetzner server;
+# otherwise Supabase PostgreSQL.
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "HOST": "aws-1-eu-central-1.pooler.supabase.com",
-        "PORT": "5432",
-        "NAME": "postgres",
-        "USER": "postgres.ytxxmbbuhpmkwysoszzm",
-        "PASSWORD": os.getenv("SUPABASE_DB_PASSWORD"),
-        "OPTIONS": {
-            "sslmode": "require",
-        },
+if os.getenv("DATABASE_URL"):
+    from urllib.parse import unquote, urlparse
+
+    _db = urlparse(os.environ["DATABASE_URL"])
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": _db.hostname or "",
+            "PORT": str(_db.port or 5432),
+            "NAME": _db.path.lstrip("/"),
+            "USER": unquote(_db.username or ""),
+            "PASSWORD": unquote(_db.password or ""),
+            "CONN_MAX_AGE": 60,
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": "aws-1-eu-central-1.pooler.supabase.com",
+            "PORT": "5432",
+            "NAME": "postgres",
+            "USER": "postgres.ytxxmbbuhpmkwysoszzm",
+            "PASSWORD": os.getenv("SUPABASE_DB_PASSWORD"),
+            "OPTIONS": {
+                "sslmode": "require",
+            },
+        }
+    }
 
-# --- File Storage: Supabase Storage (S3-compatible) ---
+# --- File Storage ---
+# MEDIA_ROOT set: files on local disk, served by the web server at MEDIA_PUBLIC_URL.
+# Otherwise Supabase Storage (S3-compatible).
+
+MEDIA_ROOT = os.getenv("MEDIA_ROOT", "")
+MEDIA_PUBLIC_URL = os.getenv("MEDIA_PUBLIC_URL", "").rstrip("/")
 
 STORAGES = {
-    "default": {
-        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
-    },
+    "default": (
+        {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+            # Same paths are rewritten in place (as AWS_S3_FILE_OVERWRITE did on Supabase).
+            "OPTIONS": {"location": MEDIA_ROOT, "base_url": MEDIA_PUBLIC_URL + "/", "allow_overwrite": True},
+        }
+        if MEDIA_ROOT
+        else {"BACKEND": "storages.backends.s3boto3.S3Boto3Storage"}
+    ),
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
